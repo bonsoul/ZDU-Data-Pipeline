@@ -96,40 +96,41 @@ The Databend loader reads `DATABEND_DSN` from the environment and loads data int
 
 You can override the destination table using the `--table` argument.
 
-## Run the Dashboard
+## Run the R Shiny Dashboard
 
-The Streamlit dashboard reads directly from `Cleaned_Dataset/cleaned_cholera_data.csv`.
+The R Shiny dashboard reads directly from `Cleaned_Dataset/cleaned_cholera_data.csv`.
+Install R, then install the dashboard packages once:
 
-Install dashboard dependencies:
+```r
+install.packages(c("shiny", "ggplot2", "DT"))
+```
+
+Start the app from the repository root in an R console:
+
+```r
+shiny::runApp("dashboard")
+```
+
+Or run it from PowerShell:
+
+```powershell
+Rscript -e "shiny::runApp('dashboard')"
+```
+
+The dashboard provides filters for year, county, sex, and recorded outcome, plus
+record/death counts, median age, female share, yearly and county counts, age
+distribution, recorded outcomes, and a table of filtered records.
+
+The original Streamlit dashboard remains available. Install its dependencies
+and start it with:
 
 ```powershell
 python -m pip install -r dashboard\requirements.txt
-```
-
-Start the dashboard:
-
-```powershell
 python -m streamlit run dashboard\app.py
 ```
 
-### Dashboard Features
-
-Use the sidebar filters to explore records by:
-
-- Year
-- County
-- Sex
-- Recorded outcome
-
-The dashboard presents:
-
-- Total record counts
-- Age distribution
-- Cases by year
-- Cases by county
-- Recorded outcomes
-
-**Interpretation note:** Dashboard visualizations represent counts from the line list, not population-adjusted incidence or mortality rates.
+**Interpretation note:** Dashboard visualizations represent counts from the line
+list, not population-adjusted incidence or mortality rates.
 
 ## Tests
 
