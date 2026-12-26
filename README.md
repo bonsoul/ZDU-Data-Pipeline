@@ -98,11 +98,16 @@ You can override the destination table using the `--table` argument.
 
 ## Run the R Shiny Dashboard
 
-The R Shiny dashboard reads directly from `Cleaned_Dataset/cleaned_cholera_data.csv`.
+The R Shiny dashboard is a public-safe demo that generates synthetic records at
+startup. It does not read or bundle the real line list, and it has no record
+table or CSV download. The charts are illustrative only and must not be used
+for epidemiological analysis or decision-making.
+
 Install R, then install the dashboard packages once:
 
 ```r
-install.packages(c("shiny", "ggplot2", "DT"))
+install.packages(c("shiny", "bslib", "shinyWidgets", "forecast",
+                   "sf", "ggplot2", "geodata"))
 ```
 
 Start the app from the repository root in an R console:
@@ -117,9 +122,9 @@ Or run it from PowerShell:
 Rscript -e "shiny::runApp('dashboard')"
 ```
 
-The dashboard provides filters for year, county, sex, and recorded outcome, plus
-record/death counts, median age, female share, yearly and county counts, age
-distribution, recorded outcomes, and a table of filtered records.
+The dashboard provides filters for year, county, and sex, plus record/death
+counts, median age, female share, yearly and county counts, age distribution,
+recorded outcomes, a county map, an epidemic curve, and an illustrative forecast.
 
 The original Streamlit dashboard remains available. Install its dependencies
 and start it with:
