@@ -98,10 +98,12 @@ You can override the destination table using the `--table` argument.
 
 ## Run the R Shiny Dashboard
 
-The R Shiny dashboard is a public-safe demo that generates synthetic records at
-startup. It does not read or bundle the real line list, and it has no record
-table or CSV download. The charts are illustrative only and must not be used
-for epidemiological analysis or decision-making.
+The R Shiny dashboard reads `Cleaned_Dataset/cleaned_cholera_data.csv` when run
+from the repository. For deployment, the CSV must also be included at
+`dashboard/cleaned data/cleaned_cholera_data.csv`. The dashboard displays
+aggregated charts and has no record table or CSV download; however, the bundled
+CSV contains record-level data and is sent to the hosting provider. Only deploy
+it if the underlying data is approved for public hosting.
 
 Install R, then install the dashboard packages once:
 

@@ -12,6 +12,75 @@ pal <- list(
   grey = "#8D99AE", bg = "#F3F7F9"
 )
 
+find_data_file <- function() {
+  candidates <- c(
+    file.path("..", "Cleaned_Dataset", "cleaned_cholera_data.csv"),
+    file.path("Cleaned_Dataset", "cleaned_cholera_data.csv"),
+    file.path("cleaned data", "cleaned_cholera_data.csv")
+  )
+  existing <- candidates[file.exists(candidates)]
+
+  if (length(existing) == 0) {
+    stop(
+      "Cleaned dataset not found. Run the app from the dashboard or ",
+      "repository directory; expected Cleaned_Dataset/cleaned_cholera_data.csv."
+    )
+  }
+
+  existing[[1]]
+}
+
+data <- read.csv(
+  find_data_file(),
+  check.names = FALSE,
+  stringsAsFactors = FALSE,
+  na.strings = c("", "NA")
+)
+
+required_columns <- c("Year", "Age", "County", "Sex", "Outcome (A/D)")
+missing_columns <- setdiff(required_columns, names(data))
+if (length(missing_columns) > 0) {
+  stop("Cleaned dataset is missing required columns: ",
+       paste(missing_columns, collapse = ", "))
+}
+
+data$Year <- suppressWarnings(as.integer(as.numeric(data$Year)))
+data$Age <- suppressWarnings(as.numeric(data$Age))
+data$County <- tools::toTitleCase(tolower(trimws(as.character(data$County))))
+
+# Keep only male and female; anything else (e.g. unknown) becomes missing
+sex_code <- toupper(substr(trimws(as.character(data$Sex)), 1, 1))
+data$Sex <- ifelse(sex_code %in% c("M", "F"), sex_code, NA)
+
+# Outcome labels: only exact codes are counted as known
+outcome_code <- toupper(trimws(as.character(data[["Outcome (A/D)"]])))
+data$outcome_label <- "Not recorded"
+data$outcome_label[outcome_code %in% c("A", "ALIVE")] <- "Alive"
+data$outcome_label[outcome_code %in% c("D", "DEAD", "DIED")] <- "Died"
+
+# Epidemic curve: use an onset date if present, otherwise an admission date
+date_column <- c(
+  grep("onset", names(data), ignore.case = TRUE, value = TRUE),
+  grep("admi", names(data), ignore.case = TRUE, value = TRUE)
+)
+date_column <- date_column[grepl("date", date_column, ignore.case = TRUE)][1]
+
+parse_date <- function(x) {
+  x <- trimws(as.character(x))
+  out <- as.Date(rep(NA_character_, length(x)))
+  formats <- c("^\\d{4}-\\d{1,2}-\\d{1,2}" = "%Y-%m-%d",
+               "^\\d{1,2}/\\d{1,2}/\\d{4}" = "%d/%m/%Y",
+               "^\\d{1,2}-\\d{1,2}-\\d{4}" = "%d-%m-%Y")
+  for (pattern in names(formats)) {
+    hit <- which(grepl(pattern, x))
+    out[hit] <- as.Date(x[hit], format = formats[[pattern]])
+  }
+  out
+}
+
+data$curve_date <- if (is.na(date_column)) as.Date(NA) else parse_date(data[[date_column]])
+
+# Use one official spelling per county, ignoring case, spaces and punctuation
 official_counties <- c(
   "Baringo", "Bomet", "Bungoma", "Busia", "Elgeyo-Marakwet", "Embu", "Garissa",
   "Homa Bay", "Isiolo", "Kajiado", "Kakamega", "Kericho", "Kiambu", "Kilifi",
@@ -22,50 +91,26 @@ official_counties <- c(
   "Trans Nzoia", "Turkana", "Uasin Gishu", "Vihiga", "Wajir", "West Pokot"
 )
 county_key <- function(x) gsub("[^a-z]", "", tolower(x))
+raw_key <- sub("county$", "", county_key(data$County))
+aliases <- c(tharaka = "tharakanithi", nairobicity = "nairobi",
+             kajiando = "kajiado",
+             keiyomarakwet = "elgeyomarakwet")
+is_alias <- raw_key %in% names(aliases)
+raw_key[is_alias] <- aliases[raw_key[is_alias]]
+matched <- match(raw_key, county_key(official_counties))
+unmatched <- !is.na(data$County) & is.na(matched)
+if (any(unmatched)) {
+  message("County values not matched to any of the 47 counties:")
+  print(table(data$County[unmatched]))
+}
+data$County[!is.na(matched)] <- official_counties[matched[!is.na(matched)]]
+data$County[unmatched] <- "Unmatched"
 
-# Public demo data is generated locally; the real line list is never bundled.
-set.seed(20261226)
-synthetic_n <- 6000L
-years <- 2008:2023
-year_weights <- c(0.2, 0.18, 0.16, 0.14, 0.13, 0.14, 0.17, 0.22,
-                  0.3, 0.4, 0.55, 0.75, 1.0, 1.4, 1.9, 2.4)
-demo_year <- sample(years, synthetic_n, replace = TRUE, prob = year_weights)
-county_weights <- rep(1, length(official_counties))
-names(county_weights) <- official_counties
-county_weights[c("Nairobi", "Kisumu", "Mombasa", "Nakuru")] <- c(3, 2.3, 1.8, 1.5)
-demo_county <- sample(official_counties, synthetic_n, replace = TRUE,
-                      prob = county_weights)
-demo_age <- pmin(100L, as.integer(round(rgamma(synthetic_n, shape = 2.5, scale = 12))))
-demo_sex <- sample(c("M", "F"), synthetic_n, replace = TRUE, prob = c(0.52, 0.48))
-demo_outcome <- ifelse(
-  runif(synthetic_n) < 0.05,
-  NA_character_,
-  ifelse(runif(synthetic_n) < 0.03 + (demo_year >= 2017L) * 0.01, "D", "A")
-)
-year_start <- as.Date(sprintf("%d-01-01", demo_year))
-days_in_year <- as.integer(as.Date(sprintf("%d-01-01", demo_year + 1L)) - year_start)
-onset_date <- year_start + floor(runif(synthetic_n) * days_in_year)
-onset_date[runif(synthetic_n) < 0.04] <- as.Date(NA)
-
-data <- data.frame(
-  Year = demo_year,
-  Age = demo_age,
-  County = demo_county,
-  Sex = demo_sex,
-  `Outcome (A/D)` = demo_outcome,
-  `Dates of Onset` = as.character(onset_date),
-  check.names = FALSE,
-  stringsAsFactors = FALSE
-)
-data$outcome_label <- ifelse(
-  is.na(data[["Outcome (A/D)"]]),
-  "Not recorded",
-  ifelse(data[["Outcome (A/D)"]] == "D", "Died", "Alive")
-)
-date_column <- "Dates of Onset"
-data$curve_date <- as.Date(data[[date_column]])
-
-in_counties <- function(selected) data$County %in% selected
+# Records with an unmatched county stay in the totals when all counties are selected
+in_counties <- function(selected) {
+  data$County %in% selected |
+    (length(selected) == length(official_counties) & data$County %in% "Unmatched")
+}
 
 # County boundaries (GADM), downloaded once into the map_data folder
 kenya_map <- tryCatch({
@@ -153,10 +198,6 @@ ui <- page_sidebar(
     });
   "))),
   p(class = "tagline", "Track cholera. Spot hotspots. Act fast."),
-  div(
-    class = "alert alert-warning text-center fw-bold",
-    "Synthetic demo data only. No real line-list records are included."
-  ),
   layout_columns(
     col_widths = breakpoints(sm = 12, md = 6, xl = 3),
     stat_box("Records", textOutput("record_count"), pal$blue),
@@ -391,7 +432,6 @@ server <- function(input, output, session) {
         "Dashed line: forecast. Shading: 80% range, cut off at 3 times the highest year.")) +
       chart_theme
   })
-
 }
 
 shinyApp(ui = ui, server = server)

@@ -1,0 +1,11 @@
+name: zdu-cholera-dashboard
+title:
+username: aranibosire
+account: aranibosire
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 18667313
+appGuid:
+bundleId: 12989549
+url: https://aranibosire.shinyapps.io/zdu-cholera-dashboard/
+version: 1
